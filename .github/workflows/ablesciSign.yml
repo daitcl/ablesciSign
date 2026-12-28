@@ -36,3 +36,9 @@ jobs:
           # SCKEY: ${{ secrets.SCKEY }}          # Server酱
           # XZKEY: ${{ secrets.XZKEY }}        # 息知 (按需启用)
           PUSH_PLUS_TOKEN: ${{ secrets.PUSH_PLUS_TOKEN }} # PushPlus (按需启用)
+          # SMTP 邮件通知
+          SMTP_SERVER: ${{ secrets.SMTP_SERVER }}
+          SMTP_SSL: ${{ secrets.SMTP_SSL }}
+          SMTP_EMAIL: ${{ secrets.SMTP_EMAIL }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          SMTP_NAME: ${{ secrets.SMTP_NAME }}
