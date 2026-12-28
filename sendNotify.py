@@ -5,11 +5,19 @@ import os
 import requests
 import json
 import urllib.parse
+import smtplib
+from email.header import Header
+from email.mime.text import MIMEText
 
 # 通知服务配置
 SCKEY = os.getenv("SCKEY", "")  # Server酱的SCKEY
 XZKEY = os.getenv("XZKEY", "")  # 息知的XZKEY
 PUSH_PLUS_TOKEN = os.getenv("PUSH_PLUS_TOKEN", "")  # PushPlus的TOKEN
+SMTP_SERVER = os.getenv("SMTP_SERVER", "")
+SMTP_SSL = os.getenv("SMTP_SSL", "true").strip().lower() in ("1", "true", "yes", "on")
+SMTP_EMAIL = os.getenv("SMTP_EMAIL", "")
+SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
+SMTP_NAME = (os.getenv("SMTP_NAME") or "AbleSci Sign").strip() or "AbleSci Sign"
 
 # 消息容器
 message_info = ''''''
@@ -77,6 +85,31 @@ def pushplus_bot(title, content):
     except Exception as e:
         print(f'PushPlus推送失败: {str(e)}')
 
+def smtp_mail(title, content):
+    """SMTP 邮件通知"""
+    if not (SMTP_SERVER and SMTP_EMAIL and SMTP_PASSWORD):
+        print("SMTP 未配置")
+        return False
+    msg = MIMEText(content, "plain", "utf-8")
+    msg["Subject"] = Header(title, "utf-8")
+    msg["From"] = f"{SMTP_NAME} <{SMTP_EMAIL}>"
+    msg["To"] = SMTP_EMAIL
+    try:
+        if SMTP_SSL:
+            server = smtplib.SMTP_SSL(SMTP_SERVER, 465, timeout=20)
+        else:
+            server = smtplib.SMTP(SMTP_SERVER, 587, timeout=20)
+            server.starttls()
+        server.login(SMTP_EMAIL, SMTP_PASSWORD)
+        server.sendmail(SMTP_EMAIL, [SMTP_EMAIL], msg.as_string())
+        server.quit()
+        print('SMTP 推送成功！')
+        return True
+    except Exception as e:
+        print(f'SMTP 推送失败: {e}')
+        return False
+
+
 def send(title, content):
     """
     发送通知
@@ -87,7 +120,7 @@ def send(title, content):
     print(f"通知标题: {title}")
     print(f"通知内容:\n{content}")
     
-    # 依次尝试三种通知方式
+    # 依次尝试已配置的通知方式
     if SCKEY:
         serverJ(title, content)
     
@@ -96,9 +129,13 @@ def send(title, content):
     
     if PUSH_PLUS_TOKEN:
         pushplus_bot(title, content)
+
+    smtp_configured = bool(SMTP_SERVER and SMTP_EMAIL and SMTP_PASSWORD)
+    if smtp_configured:
+        smtp_mail(title, content)
     
     # 如果没有设置任何通知方式
-    if not SCKEY and not XZKEY and not PUSH_PLUS_TOKEN:
+    if not SCKEY and not XZKEY and not PUSH_PLUS_TOKEN and not smtp_configured:
         print("未配置任何通知方式，跳过通知发送")
 
 if __name__ == '__main__':
