@@ -1,0 +1,114 @@
+name: 🐛 签到失败 / Bug 反馈
+description: 签到失败、定时任务未执行、通知异常、脚本报错等使用问题
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！提交前请先阅读 [README](https://github.com/daitcl/ablesciSign#readme) 中的「常见问题」。
+
+        ⚠️ **日志脱敏提醒**：请不要粘贴完整的邮箱、密码、Cookie 或通知密钥（SCKEY / XZKEY / PUSH_PLUS_TOKEN / SMTP_PASSWORD 等），可打码后再贴出。
+
+  - type: checkboxes
+    id: prechecks
+    attributes:
+      label: 提交前检查
+      options:
+        - label: 我已搜索过现有 Issue（包括已关闭的）确认没有重复问题
+          required: true
+        - label: 我已阅读 README 的「常见问题」并核对过账号格式和 Secrets / 环境变量配置
+          required: true
+        - label: 我贴出的日志与配置已脱敏
+          required: true
+
+  - type: dropdown
+    id: problem-type
+    attributes:
+      label: 问题类型
+      options:
+        - 签到失败（登录失败、未签到、积分未增加）
+        - 定时任务未按时执行
+        - 通知未收到或发送失败
+        - 多账号解析异常
+        - 依赖安装或脚本运行报错
+        - 其他
+    validations:
+      required: true
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 运行方式
+      options:
+        - GitHub Actions
+        - 青龙面板
+        - 本地手动运行
+        - 其他
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: 仓库版本 / 提交号
+      description: 可在仓库主页或 Actions 运行记录中查看；如果是 Fork 的仓库，请说明是否已同步上游最新代码。
+      placeholder: 例如：main 最新提交 a96bb41
+    validations:
+      required: true
+
+  - type: input
+    id: runtime
+    attributes:
+      label: 运行环境
+      description: GitHub Actions 可写 Runner 系统；青龙面板可写版本与 Python 版本；本地运行请写系统与 Python 版本。
+      placeholder: 例如：GitHub Actions ubuntu-latest / 青龙 2.17 + Python 3.11 / Windows 11 + Python 3.12
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 按顺序描述触发问题的操作与配置（账号数量、通知渠道、是否手动触发等，敏感信息请脱敏）。
+      placeholder: |
+        1. 配置 ABLESCI_ACCOUNTS（账号数量：1）
+        2. 启用的通知渠道：PushPlus / Server酱 / 息知 / SMTP 邮件 / 未配置
+        3. 手动运行工作流（或等待定时触发）
+        4. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际结果
+      description: 实际发生了什么？可写出关键提示文字。
+      placeholder: 例如：日志提示登录失败，积分未变化
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望结果
+      placeholder: 例如：正常登录并签到成功，收到签到结果通知
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: 相关日志（已脱敏）
+      description: GitHub Actions 请粘贴运行步骤中的报错片段；青龙面板请粘贴任务日志片段。
+      render: text
+    validations:
+      required: true
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: 补充信息
+      description: 已尝试过的排查、最近是否正常、其他需要说明的情况。
+    validations:
+      required: false

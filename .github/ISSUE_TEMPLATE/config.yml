@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 📖 使用文档（README）
+    url: https://github.com/daitcl/ablesciSign/blob/main/README.md
+    about: 青龙面板 / GitHub Actions 部署步骤、环境变量、通知配置与常见问题
+  - name: 🛠️ GitHub Actions 部署与通知配置教程
+    url: https://www.daitcc.top/posts/4f391d11/
+    about: 作者博客：使用 GitHub Action 定时签到科研通的图文教程
