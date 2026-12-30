@@ -150,6 +150,8 @@ class Notifier:
         self.log_content = []
         self.title = title
         self.notify_enabled = False
+        self.results = []
+        self.last_error = ""
         
         try:
             sys.path.append(os.path.dirname(os.path.abspath(__file__)))
@@ -182,17 +184,44 @@ class Notifier:
         log_message = f"[{timestamp}] {symbol} {message}"
         print(log_message)
         self.log_content.append(log_message)
+        if level == "error":
+            self.last_error = message
         
+    def record_result(self, account, ok, detail=""):
+        """记录单个账号的执行结果，供精简通知使用"""
+        self.results.append({
+            "account": protect_privacy(account),
+            "ok": bool(ok),
+            "detail": (detail or "").strip(),
+        })
+
+    def build_notification(self):
+        """根据各账号结果生成精简通知，返回 (标题, 正文)"""
+        success = sum(1 for r in self.results if r["ok"])
+        failed = len(self.results) - success
+        title = f"科研通签到：成功 {success} / 失败 {failed}"
+        lines = [f"时间：{get_beijing_time().strftime('%Y-%m-%d %H:%M:%S')}（北京时间）"]
+        if self.results:
+            lines.append("")
+            for r in self.results:
+                mark = "✅" if r["ok"] else "❌"
+                detail = f"：{r['detail']}" if r["detail"] else ""
+                lines.append(f"{mark} {r['account']}{detail}")
+        else:
+            lines.append("")
+            lines.append(f"❌ {self.last_error or '未找到有效的账号配置'}")
+        return title, "\n".join(lines)
+
     def send_notification(self):
-        """发送通知"""
+        """发送通知（标题给出成功/失败数，正文只列每个账号的结果）"""
         if not self.notify_enabled:
             self.log("通知功能未启用", "warning")
             return False
-            
-        content = "\n".join(self.log_content)
-        
+
+        title, content = self.build_notification()
+
         try:
-            self.send(self.title, content)
+            self.send(title, content)
             self.log("通知发送成功", "success")
             return True
         except Exception as e:
@@ -221,6 +250,7 @@ class AbleSciAuto:
             "X-Requested-With": "XMLHttpRequest"
         }
         self.start_time = time.time()
+        self.result_detail = ""
         protected_email = protect_privacy(self.email)
         self.log(f"处理账号: {protected_email}", "info")
         
@@ -371,7 +401,7 @@ class AbleSciAuto:
                         msg = result.get("msg", "").replace("签到成功，", "", 1)
                         self.log(f"签到成功: {result.get('msg')}", "success")
                         
-                        data = result.get("data", {})
+                        data = result.get("data", {}) or {}
                         if data:
                             if "points" in data:
                                 self.points = data["points"]
@@ -379,21 +409,32 @@ class AbleSciAuto:
                             if "sign_days" in data:
                                 self.sign_days = data["sign_days"]
                                 self.log(f"更新连续签到天数: {self.sign_days}", "info")
+                        summary = []
+                        if self.points is not None:
+                            summary.append(f"积分 {self.points}")
+                        if self.sign_days is not None:
+                            summary.append(f"连续签到 {self.sign_days} 天")
+                        self.result_detail = "签到成功" + ("（" + "，".join(summary) + "）" if summary else "")
                         return True
                     else:
                         msg = result.get('msg', '')
                         if "您今天已于" in msg:
                             msg = result.get("msg", "").replace("签到失败，", "", 1)
                             self.log(f"今日已签到: {msg}", "info")
+                            self.result_detail = "今日已签到"
                             return True
                         else:
                             self.log(f"签到失败: {msg}", "error")
+                            self.result_detail = f"签到失败: {msg}" if msg else "签到失败"
                 except json.JSONDecodeError:
                     self.log("签到响应不是有效的JSON", "error")
+                    self.result_detail = "签到失败: 响应不是有效的JSON"
             else:
                 self.log(f"签到请求失败，状态码: {response.status_code}", "error")
+                self.result_detail = f"签到失败: HTTP {response.status_code}"
         except Exception as e:
             self.log(f"签到过程中出错: {str(e)}", "error")
+            self.result_detail = f"签到失败: {str(e)}"
         return False
 
     def display_summary(self, is_before_sign=False):
@@ -413,20 +454,24 @@ class AbleSciAuto:
         self.log("")
 
     def run(self):
-        """执行完整的登录和签到流程"""
-        if self.login():
+        """执行完整的登录和签到流程，返回 (是否成功, 简短结果说明)"""
+        if not self.login():
+            return False, self.result_detail or self.notifier.last_error or "登录失败"
+
+        self.get_user_info()
+        self.display_summary(is_before_sign=True)
+
+        sign_result = self.sign_in()
+
+        if sign_result:
+            self.log("签到完成，刷新用户信息...", "info")
+            time.sleep(2)
             self.get_user_info()
-            self.display_summary(is_before_sign=True)
-            
-            sign_result = self.sign_in()
-            
-            if sign_result:
-                self.log("签到完成，刷新用户信息...", "info")
-                time.sleep(2)
-                self.get_user_info()
-                self.display_summary(is_before_sign=False)
-        
-        return self.notifier.get_content()
+            self.display_summary(is_before_sign=False)
+
+        if not self.result_detail:
+            self.result_detail = "签到成功" if sign_result else (self.notifier.last_error or "签到失败")
+        return sign_result, self.result_detail
 
 
 def get_accounts():
@@ -487,7 +532,7 @@ def get_accounts():
 def main():
     """主函数，处理多账号签到，统一通知器"""
     # 创建全局通知器，所有账号共享
-    global_notifier = Notifier("科研通多账号签到")
+    global_notifier = Notifier("科研通签到")
     global_notifier.log("科研通多账号签到任务开始", "info")
     
     accounts = get_accounts()
@@ -506,7 +551,8 @@ def main():
         global_notifier.log(f"\n===== 开始处理第 {i}/{account_count} 个账号 =====", "info")
         
         automator = AbleSciAuto(email, password, notifier=global_notifier)
-        automator.run()
+        ok, detail = automator.run()
+        global_notifier.record_result(email, ok, detail)
         
         global_notifier.log(f"===== 完成第 {i}/{account_count} 个账号处理 =====", "info")
     
